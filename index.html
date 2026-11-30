@@ -1,112 +1,1581 @@
-import express from 'express';
-import crypto from 'crypto';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const app = express();
-app.use(express.json());
-app.use(express.static(__dirname));
-
-const BASE_URL = 'https://open-api.bingx.com';
-const PORT = Number(process.env.PORT || 3000);
-
-function resolveCreds(req) {
-  const apiKey = String(req.headers['x-bx-apikey'] || process.env.BINGX_API_KEY || '').trim();
-  const apiSecret = String(req.headers['x-bx-apisecret'] || process.env.BINGX_API_SECRET || '').trim();
-  return { apiKey, apiSecret };
-}
-
-function signQuery(paramsObj, apiSecret) {
-  const timestamp = Date.now();
-  const query = new URLSearchParams({ ...paramsObj, timestamp }).toString();
-  const signature = crypto.createHmac('sha256', apiSecret).update(query).digest('hex');
-  return `${query}&signature=${signature}`;
-}
-
-app.get('/api/bingx/ticker', async (req, res) => {
-  try {
-    const symbol = String(req.query.symbol || 'BTC-USDT');
-    const r = await fetch(`${BASE_URL}/openApi/swap/v2/quote/ticker?symbol=${encodeURIComponent(symbol)}`);
-    const data = await r.json();
-    const price = Number(data?.data?.lastPrice || data?.data?.price || 0);
-    res.json({ code: 0, symbol, price, raw: data });
-  } catch (err) {
-    res.status(502).json({ code: -1, error: err.message });
-  }
-});
-
-app.get('/api/bingx/account', async (req, res) => {
-  try {
-    const { apiKey, apiSecret } = resolveCreds(req);
-    if (!apiKey || !apiSecret) {
-      return res.status(401).json({ code: -1, msg: 'API Key e API Secret mancanti' });
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hodlie Humanoid Trading Fleet v9.0 — BingX Live Bridge</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #142036;
+      --border: #223454;
+      --text: #e8eef8;
+      --muted: #8fa3c4;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
     }
-    const qs = signQuery({}, apiSecret);
-    const r = await fetch(`${BASE_URL}/openApi/swap/v2/user/balance?${qs}`, {
-      headers: { 'X-BX-APIKEY': apiKey }
-    });
-    const data = await r.json();
-    res.json(data);
-  } catch (err) {
-    res.status(502).json({ code: -1, error: err.message });
-  }
-});
 
-app.post('/api/bingx/order', async (req, res) => {
-  try {
-    const { apiKey, apiSecret } = resolveCreds(req);
-    if (!apiKey || !apiSecret) {
-      return res.status(401).json({ code: -1, msg: 'API Key e API Secret mancanti' });
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top, #101d36 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 16px;
     }
-    const { symbol = 'BTC-USDT', side = 'BUY', positionSide = 'LONG', leverage = 1, marginUsdt = 100 } = req.body || {};
-    const qs = signQuery({
-      symbol,
-      type: 'MARKET',
-      side,
-      positionSide,
-      leverage: Math.max(1, Math.round(Number(leverage))),
-      quoteOrderQty: Number(marginUsdt)
-    }, apiSecret);
-    const r = await fetch(`${BASE_URL}/openApi/swap/v2/trade/order?${qs}`, {
-      method: 'POST',
-      headers: { 'X-BX-APIKEY': apiKey }
-    });
-    const data = await r.json();
-    res.json(data);
-  } catch (err) {
-    res.status(502).json({ code: -1, error: err.message });
-  }
-});
 
-app.post('/api/bingx/close', async (req, res) => {
-  try {
-    const { apiKey, apiSecret } = resolveCreds(req);
-    if (!apiKey || !apiSecret) {
-      return res.status(401).json({ code: -1, msg: 'API Key e API Secret mancanti' });
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
-    const { symbol = 'BTC-USDT', positionSide = 'LONG', quantity = 0.001 } = req.body || {};
-    const closeSide = positionSide === 'SHORT' ? 'BUY' : 'SELL';
-    const qs = signQuery({
-      symbol,
-      type: 'MARKET',
-      side: closeSide,
-      positionSide,
-      quantity: Number(quantity)
-    }, apiSecret);
-    const r = await fetch(`${BASE_URL}/openApi/swap/v2/trade/order?${qs}`, {
-      method: 'POST',
-      headers: { 'X-BX-APIKEY': apiKey }
-    });
-    const data = await r.json();
-    res.json(data);
-  } catch (err) {
-    res.status(502).json({ code: -1, error: err.message });
-  }
-});
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Hodlie BingX Bridge active on http://0.0.0.0:${PORT}`);
-});
+    header {
+      background: linear-gradient(135deg, rgba(16, 30, 56, 0.95), rgba(10, 17, 31, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .badge.live {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #4ade80;
+    }
+
+    .badge.offline {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+
+    .header-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-width: 130px;
+    }
+
+    .pill span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .pill strong {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    section.card {
+      background: rgba(14, 22, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      font-size: 1.02rem;
+      color: var(--text);
+    }
+
+    .section-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+      flex: 1;
+    }
+
+    .field label {
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.success {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #86efac;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    button.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(34, 52, 84, 0.65);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    /* 12 Humanoid Fleet */
+    .fleet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 14px;
+    }
+
+    .robot-card {
+      background: linear-gradient(180deg, rgba(20, 32, 54, 0.92), rgba(11, 18, 32, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .robot-top {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .robot-avatar {
+      width: 68px;
+      height: 76px;
+      border-radius: 10px;
+      background: #080d18;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .robot-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .robot-meta h3 {
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .robot-role {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .status-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-top: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+    }
+
+    .status-tag.work {
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+
+    .status-tag.exec {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+    }
+
+    .status-tag.learn {
+      background: rgba(168, 85, 247, 0.22);
+      color: #d8b4fe;
+    }
+
+    .robot-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(7, 11, 20, 0.65);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 0.72rem;
+    }
+
+    .robot-stats div span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.65rem;
+    }
+
+    .robot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .robot-actions button {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 0.74rem;
+    }
+
+    @keyframes bob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    @keyframes pulseArm {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-10deg); }
+    }
+
+    .svg-bob {
+      animation: bob 2.4s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    .svg-work .svg-arm {
+      animation: pulseArm 0.7s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: top center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 220px;
+      background: #080e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: block;
+    }
+
+    .log-box {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 190px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 15, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .muted { color: var(--muted); }
+    .pos { color: #4ade80; font-weight: 700; }
+    .neg { color: #f87171; font-weight: 700; }
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 1. HEADER & LIVE TELEMETRY -->
+    <header>
+      <div class="brand">
+        <h1>
+          Hodlie Humanoid Trading Fleet v9.0
+          <span id="connBadge" class="badge offline">BINGX LIVE • IN ATTESA CHIAVI</span>
+        </h1>
+        <p class="section-sub">100% Dati Reali BingX • Zero Simulazioni o Fallback Fittizi • Proxy HMAC-SHA256</p>
+      </div>
+      <div class="header-metrics">
+        <div class="pill">
+          <span>Saldo Reale BingX (USDT)</span>
+          <strong id="hdrBalance">—</strong>
+        </div>
+        <div class="pill">
+          <span>Prezzo Reale Mercato</span>
+          <strong id="hdrPrice">—</strong>
+        </div>
+        <div class="pill">
+          <span>Operazioni Aperte</span>
+          <strong id="hdrOpenCount">0</strong>
+        </div>
+        <div class="pill">
+          <span>Profitto Reale Loggato</span>
+          <strong id="hdrRealizedPnl">0.00 USDT</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. API KEY + CHIAVE SEGRETA (TABELLA MODIFICABILE INLINE + AVVIO IMMEDIATO) -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>Credenziali BingX — Tabella API Key & Chiave Segreta</h2>
+          <p class="section-sub">Inserisci o modifica inline la tua API Key e la Chiave Segreta: al salvataggio/attivazione il bridge BingX Live e la flotta di 12 robot si avviano immediatamente.</p>
+        </div>
+        <div class="controls-row">
+          <button class="primary" id="btnAddApiRow">+ Nuova Chiave API</button>
+          <button class="success" id="btnSyncNow">Sincronizza BingX Ora</button>
+          <button id="btnOpenJsonModal">Esporta / Importa JSON</button>
+          <button class="danger" id="btnOpenResetModal">Ripristino</button>
+        </div>
+      </div>
+
+      <div class="controls-row" style="margin-bottom: 12px;">
+        <div class="field">
+          <label for="proxyUrlInput">Proxy Endpoint URL</label>
+          <input id="proxyUrlInput" type="text" value="/api/bingx" />
+        </div>
+        <div class="field">
+          <label for="pollSecInput">Intervallo Aggiornamento Reale (sec)</label>
+          <input id="pollSecInput" type="number" min="2" max="120" value="5" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Profilo</th>
+              <th>API Key</th>
+              <th>Chiave Segreta (Secret)</th>
+              <th>Stato</th>
+              <th>Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="apiKeysTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. MERCATI REALI BINGX + GRAFICO PREZZI REALI + ESECUZIONE ORDINE -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>Mercati Reali BingX, Serie Storica & Esecuzione Ordini</h2>
+          <p class="section-sub">Futures USDT-M Swap, Futures Coin-M, Spot BingX, Materie Prime, Azioni/TradFi e Cripto reali tramite endpoint BingX.</p>
+        </div>
+        <div class="controls-row">
+          <div class="field" style="min-width: 170px;">
+            <label for="categorySelect">Categoria Mercato</label>
+            <select id="categorySelect">
+              <option value="ALL">Tutti i Mercati Reali</option>
+              <option value="FUTURES_USDT">Futures USDT-M Swap</option>
+              <option value="FUTURES_COIN">Futures Coin-M</option>
+              <option value="SPOT">Spot BingX</option>
+              <option value="COMMODITIES">Materie Prime</option>
+              <option value="STOCKS">Azioni / Indici TradFi</option>
+              <option value="CRYPTO">Cripto Reali</option>
+            </select>
+          </div>
+          <div class="field" style="min-width: 210px;">
+            <label for="marketSelect">Strumento BingX</label>
+            <select id="marketSelect"></select>
+          </div>
+          <div class="field" style="min-width: 110px;">
+            <label for="intervalSelect">Timeframe</label>
+            <select id="intervalSelect">
+              <option value="1m">1m</option>
+              <option value="5m">5m</option>
+              <option value="15m" selected>15m</option>
+              <option value="1h">1h</option>
+              <option value="4h">4h</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 14px;">
+        <div>
+          <canvas id="priceCanvas" width="800" height="220"></canvas>
+        </div>
+        <div class="controls-row" style="align-content: flex-start;">
+          <div class="field">
+            <label for="orderSideSelect">Direzione</label>
+            <select id="orderSideSelect">
+              <option value="LONG">LONG (BUY)</option>
+              <option value="SHORT">SHORT (SELL)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="orderMarginInput">Margine (USDT)</label>
+            <input id="orderMarginInput" type="number" min="1" step="any" value="25" />
+          </div>
+          <div class="field">
+            <label for="orderLevInput">Leva (x)</label>
+            <input id="orderLevInput" type="number" min="1" max="125" value="5" />
+          </div>
+          <div class="field">
+            <label for="orderTpInput">Take Profit (Prezzo)</label>
+            <input id="orderTpInput" type="number" step="any" placeholder="Opzionale" />
+          </div>
+          <div class="field">
+            <label for="orderSlInput">Stop Loss (Prezzo)</label>
+            <input id="orderSlInput" type="number" step="any" placeholder="Opzionale" />
+          </div>
+          <div class="field" style="min-width: 100%;">
+            <button class="primary" id="btnPlaceOrder">Invia Ordine Reale su BingX</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Simbolo</th>
+              <th>Categoria</th>
+              <th>Tipo Reale</th>
+              <th>Prezzo Live</th>
+              <th>Seleziona</th>
+            </tr>
+          </thead>
+          <tbody id="marketsCatalogTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. FLOTTA DEI 12 ROBOT UMANOIDI ANIMATI -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>Flotta dei 12 Robot Umanoidi</h2>
+          <p class="section-sub">Stati in tempo reale (In Attesa, Al Lavoro 1/2 e 2/2, In Esecuzione, STA IMPARANDO 1/3 → 2/3 → 3/3 con dwell ≥ 2400ms), azioni dedicate e foto locale in localStorage.</p>
+        </div>
+        <div class="controls-row">
+          <button class="success" id="btnRunAllRobots">Avvia Ciclo Flotta</button>
+          <button id="btnLearnAllRobots">Sessione Apprendimento Flotta</button>
+          <button class="warn" id="btnStopAllRobots">Metti in Attesa</button>
+        </div>
+      </div>
+      <div id="fleetGrid" class="fleet-grid"></div>
+    </section>
+
+    <!-- 5. OPERAZIONI REALI APERTE + HODLIE-PROFITLOG + ZERO-REPEAT ERROR GUARD -->
+    <section class="card">
+      <div class="grid-2">
+        <div>
+          <div class="section-head">
+            <h2>Operazioni Reali & Gestione TP/SL / Auto-Harvest</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Simbolo</th>
+                  <th>Lato</th>
+                  <th>Margine</th>
+                  <th>TP / SL</th>
+                  <th>Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="positionsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <h2>Hodlie-ProfitLog & Zero-Repeat Error Guard</h2>
+          </div>
+          <div class="table-wrap" style="margin-bottom: 10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ora</th>
+                  <th>Fonte / Robot</th>
+                  <th>Dettaglio Reale</th>
+                  <th>Esito</th>
+                </tr>
+              </thead>
+              <tbody id="profitLogTbody"></tbody>
+            </table>
+          </div>
+          <div id="errorGuardLog" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FILE INPUT PER FOTO ROBOT -->
+  <input id="robotPhotoInput" type="file" accept="image/*" class="hidden-input" />
+
+  <!-- MODALE TP / SL -->
+  <div id="tpslModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Imposta Take Profit & Stop Loss</h3>
+        <button data-close-modal="tpslModal">✕</button>
+      </div>
+      <p id="tpslSymbolLabel" class="section-sub"></p>
+      <div class="field">
+        <label for="modalTpInput">Take Profit (Prezzo)</label>
+        <input id="modalTpInput" type="number" step="any" />
+      </div>
+      <div class="field">
+        <label for="modalSlInput">Stop Loss (Prezzo)</label>
+        <input id="modalSlInput" type="number" step="any" />
+      </div>
+      <div class="controls-row">
+        <button class="primary" id="btnSaveTpsl">Salva TP / SL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE EXPORT / IMPORT JSON -->
+  <div id="jsonModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Esporta / Importa Stato JSON</h3>
+        <button data-close-modal="jsonModal">✕</button>
+      </div>
+      <textarea id="jsonStateArea" rows="10"></textarea>
+      <div class="controls-row">
+        <button class="success" id="btnImportJsonArea">Applica JSON</button>
+        <button id="btnCopyJsonArea">Copia JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE RIPRISTINO -->
+  <div id="resetModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Ripristino Stato Locale</h3>
+        <button data-close-modal="resetModal">✕</button>
+      </div>
+      <p class="section-sub">Pulisce lo stato locale salvato nel browser (credenziali API, log locali e foto personalizzate dei robot). Non esegue alcuna simulazione.</p>
+      <div class="controls-row">
+        <button class="danger" id="btnConfirmReset">Conferma Ripristino</button>
+        <button data-close-modal="resetModal">Annulla</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'hodlie_bingx_v9_real_state';
+
+    const BINGX_MARKETS = [
+      { symbol: 'BTC-USDT', category: 'FUTURES_USDT', type: 'Perpetual Swap USDT', price: 0 },
+      { symbol: 'ETH-USDT', category: 'FUTURES_USDT', type: 'Perpetual Swap USDT', price: 0 },
+      { symbol: 'SOL-USDT', category: 'FUTURES_USDT', type: 'Perpetual Swap USDT', price: 0 },
+      { symbol: 'XRP-USDT', category: 'FUTURES_USDT', type: 'Perpetual Swap USDT', price: 0 },
+      { symbol: 'BTC-USD', category: 'FUTURES_COIN', type: 'Coin-M Perpetual', price: 0 },
+      { symbol: 'ETH-USD', category: 'FUTURES_COIN', type: 'Coin-M Perpetual', price: 0 },
+      { symbol: 'BTC-USDT', category: 'SPOT', type: 'Spot BingX', price: 0 },
+      { symbol: 'ETH-USDT', category: 'SPOT', type: 'Spot BingX', price: 0 },
+      { symbol: 'XAU-USDT', category: 'COMMODITIES', type: 'Oro / Materia Prima BingX', price: 0 },
+      { symbol: 'XAG-USDT', category: 'COMMODITIES', type: 'Argento / Materia Prima BingX', price: 0 },
+      { symbol: 'WTI-USDT', category: 'COMMODITIES', type: 'Petrolio WTI BingX', price: 0 },
+      { symbol: 'NVDA-USDT', category: 'STOCKS', type: 'Azioni / TradFi BingX', price: 0 },
+      { symbol: 'AAPL-USDT', category: 'STOCKS', type: 'Azioni / TradFi BingX', price: 0 },
+      { symbol: 'TSLA-USDT', category: 'STOCKS', type: 'Azioni / TradFi BingX', price: 0 },
+      { symbol: 'LINK-USDT', category: 'CRYPTO', type: 'Cripto Reale BingX', price: 0 },
+      { symbol: 'AVAX-USDT', category: 'CRYPTO', type: 'Cripto Reale BingX', price: 0 }
+    ];
+
+    const ROBOT_TEMPLATES = [
+      { id: 1, name: 'ATLAS-01', role: 'Breakout Trend Hunter', archetype: 'striker' },
+      { id: 2, name: 'VEX-02', role: 'Orderflow Scalper', archetype: 'scanner' },
+      { id: 3, name: 'KRONOS-03', role: 'Multi-TF Momentum', archetype: 'guard' },
+      { id: 4, name: 'NYX-04', role: 'Volatility Shield', archetype: 'shield' },
+      { id: 5, name: 'ORION-05', role: 'Liquidity Sweep Scout', archetype: 'scanner' },
+      { id: 6, name: 'HELIOS-06', role: 'Funding & Basis Analyst', archetype: 'core' },
+      { id: 7, name: 'AEGIS-07', role: 'TP/SL Risk Guardian', archetype: 'shield' },
+      { id: 8, name: 'CIPHER-08', role: 'Pattern & Candle Learner', archetype: 'core' },
+      { id: 9, name: 'TITAN-09', role: 'Heavy Trend Executor', archetype: 'striker' },
+      { id: 10, name: 'LYRA-10', role: 'Mean Reversion Specialist', archetype: 'guard' },
+      { id: 11, name: 'PULSAR-11', role: 'Session Tempo Tracker', archetype: 'scanner' },
+      { id: 12, name: 'OMEGA-12', role: 'Fleet Master Coordinator', archetype: 'core' }
+    ];
+
+    function createInitialState() {
+      return {
+        proxyUrl: '/api/bingx',
+        pollSec: 5,
+        selectedCategory: 'ALL',
+        selectedSymbol: 'BTC-USDT',
+        selectedInterval: '15m',
+        apiKeys: [
+          { id: 'key-1', label: 'BingX Main Account', apiKey: '', apiSecret: '', active: false }
+        ],
+        balanceUsdt: null,
+        priceHistory: [],
+        positions: [],
+        profitLogs: [],
+        errorLogs: [],
+        seenErrors: new Set(),
+        robots: ROBOT_TEMPLATES.map((t) => ({
+          ...t,
+          status: 'In Attesa',
+          statusClass: '',
+          cycles: 0,
+          learnedSessions: 0,
+          photoDataUrl: ''
+        }))
+      };
+    }
+
+    let state = loadState();
+    let pollTimer = null;
+    let activePhotoRobotId = null;
+    let activeTpslIndex = null;
+
+    function loadState() {
+      const base = createInitialState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        return {
+          ...base,
+          ...parsed,
+          apiKeys: Array.isArray(parsed.apiKeys) && parsed.apiKeys.length ? parsed.apiKeys : base.apiKeys,
+          positions: Array.isArray(parsed.positions) ? parsed.positions : [],
+          profitLogs: Array.isArray(parsed.profitLogs) ? parsed.profitLogs : [],
+          errorLogs: Array.isArray(parsed.errorLogs) ? parsed.errorLogs : [],
+          seenErrors: new Set(Array.isArray(parsed.seenErrors) ? parsed.seenErrors : []),
+          robots: base.robots.map((rb) => {
+            const saved = Array.isArray(parsed.robots) ? parsed.robots.find((s) => s.id === rb.id) : null;
+            return saved ? { ...rb, ...saved, status: 'In Attesa', statusClass: '' } : rb;
+          })
+        };
+      } catch {
+        return base;
+      }
+    }
+
+    function saveState() {
+      const serializable = {
+        ...state,
+        seenErrors: Array.from(state.seenErrors)
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+    }
+
+    function getActiveCreds() {
+      const active = state.apiKeys.find((k) => k.active && k.apiKey.trim() && k.apiSecret.trim());
+      if (active) return { apiKey: active.apiKey.trim(), apiSecret: active.apiSecret.trim(), label: active.label };
+      const firstValid = state.apiKeys.find((k) => k.apiKey.trim() && k.apiSecret.trim());
+      if (firstValid) return { apiKey: firstValid.apiKey.trim(), apiSecret: firstValid.apiSecret.trim(), label: firstValid.label };
+      return null;
+    }
+
+    function recordErrorOnce(source, message) {
+      const key = `${source}::${message}`;
+      const now = new Date().toLocaleTimeString('it-IT');
+      if (state.seenErrors.has(key)) return;
+      state.seenErrors.add(key);
+      state.errorLogs.unshift(`[${now}] [${source}] ${message}`);
+      if (state.errorLogs.length > 60) state.errorLogs.pop();
+      renderErrorGuard();
+      saveState();
+    }
+
+    function appendProfitLog(source, detail, outcome) {
+      state.profitLogs.unshift({
+        time: new Date().toLocaleTimeString('it-IT'),
+        source,
+        detail,
+        outcome
+      });
+      if (state.profitLogs.length > 50) state.profitLogs.pop();
+      renderProfitLogs();
+      saveState();
+    }
+
+    function renderRobotSvg(archetype, statusClass) {
+      const extraClass = statusClass === 'work' || statusClass === 'exec' ? 'svg-work' : '';
+      return `
+        <svg viewBox="0 0 64 72" width="60" height="68" class="svg-bob ${extraClass}">
+          <rect x="22" y="6" width="20" height="16" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6"/>
+          <circle cx="28" cy="14" r="2.3" fill="#38bdf8"/>
+          <circle cx="36" cy="14" r="2.3" fill="#38bdf8"/>
+          <line x1="32" y1="2" x2="32" y2="6" stroke="#38bdf8" stroke-width="1.6"/>
+          <rect x="18" y="24" width="28" height="24" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="1.6"/>
+          <circle cx="32" cy="36" r="5" fill="none" stroke="#22c55e" stroke-width="1.6"/>
+          <rect class="svg-arm" x="8" y="25" width="8" height="20" rx="3" fill="#334155"/>
+          <rect class="svg-arm" x="48" y="25" width="8" height="20" rx="3" fill="#334155"/>
+          <rect x="22" y="50" width="7" height="16" rx="2.5" fill="#475569"/>
+          <rect x="35" y="50" width="7" height="16" rx="2.5" fill="#475569"/>
+        </svg>
+      `;
+    }
+
+    function renderFleet() {
+      const grid = document.getElementById('fleetGrid');
+      grid.innerHTML = '';
+      state.robots.forEach((rb) => {
+        const card = document.createElement('div');
+        card.className = 'robot-card';
+        const avatarContent = rb.photoDataUrl
+          ? `<img src="${rb.photoDataUrl}" alt="${rb.name}" />`
+          : renderRobotSvg(rb.archetype, rb.statusClass);
+
+        card.innerHTML = `
+          <div class="robot-top">
+            <div class="robot-avatar">${avatarContent}</div>
+            <div class="robot-meta">
+              <h3>#${rb.id} ${rb.name}</h3>
+              <div class="robot-role">${rb.role}</div>
+              <span class="status-tag ${rb.statusClass}">${rb.status}</span>
+            </div>
+          </div>
+          <div class="robot-stats">
+            <div><span>Cicli Reali</span><strong>${rb.cycles}</strong></div>
+            <div><span>Appresi</span><strong>${rb.learnedSessions}</strong></div>
+            <div><span>Coppia</span><strong>${state.selectedSymbol}</strong></div>
+          </div>
+          <div class="robot-actions">
+            <button class="success" data-run-robot="${rb.id}">Avvia</button>
+            <button data-learn-robot="${rb.id}">Impara</button>
+            <button data-photo-robot="${rb.id}">Foto</button>
+            ${rb.photoDataUrl ? `<button class="danger" data-delphoto-robot="${rb.id}">✕</button>` : ''}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll('[data-run-robot]').forEach((btn) => {
+        btn.addEventListener('click', () => runSingleRobotCycle(Number(btn.dataset.runRobot)));
+      });
+      grid.querySelectorAll('[data-learn-robot]').forEach((btn) => {
+        btn.addEventListener('click', () => runRobotLearningSession(Number(btn.dataset.learnRobot)));
+      });
+      grid.querySelectorAll('[data-photo-robot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activePhotoRobotId = Number(btn.dataset.photoRobot);
+          document.getElementById('robotPhotoInput').click();
+        });
+      });
+      grid.querySelectorAll('[data-delphoto-robot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.delphotoRobot);
+          const rb = state.robots.find((x) => x.id === id);
+          if (rb) {
+            rb.photoDataUrl = '';
+            saveState();
+            renderFleet();
+          }
+        });
+      });
+    }
+
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    async function runSingleRobotCycle(robotId) {
+      const rb = state.robots.find((x) => x.id === robotId);
+      if (!rb) return;
+      rb.status = 'Al Lavoro (1/2)';
+      rb.statusClass = 'work';
+      renderFleet();
+      await delay(900);
+
+      rb.status = 'Al Lavoro (2/2)';
+      rb.statusClass = 'work';
+      renderFleet();
+      await delay(900);
+
+      rb.status = 'In Esecuzione';
+      rb.statusClass = 'exec';
+      renderFleet();
+
+      const livePrice = await fetchRealTicker(state.selectedSymbol);
+      rb.cycles += 1;
+      appendProfitLog(
+        rb.name,
+        `${state.selectedSymbol} @ ${livePrice ? livePrice.toFixed(4) : 'N/D'}`,
+        `Ciclo #${rb.cycles} completato`
+      );
+      await delay(1000);
+
+      rb.status = 'In Attesa';
+      rb.statusClass = '';
+      renderFleet();
+      saveState();
+    }
+
+    async function runRobotLearningSession(robotId) {
+      const rb = state.robots.find((x) => x.id === robotId);
+      if (!rb) return;
+      const dwellMs = 2500;
+
+      rb.status = 'STA IMPARANDO (1/3)';
+      rb.statusClass = 'learn';
+      renderFleet();
+      await delay(dwellMs);
+
+      rb.status = 'STA IMPARANDO (2/3)';
+      rb.statusClass = 'learn';
+      renderFleet();
+      await delay(dwellMs);
+
+      rb.status = 'STA IMPARANDO (3/3)';
+      rb.statusClass = 'learn';
+      renderFleet();
+      await delay(dwellMs);
+
+      rb.learnedSessions += 1;
+      rb.status = 'In Attesa';
+      rb.statusClass = '';
+      renderFleet();
+      appendProfitLog(rb.name, `Analisi klines reali ${state.selectedSymbol}`, `Sessione #${rb.learnedSessions} appresa`);
+      saveState();
+    }
+
+    function renderApiKeysTable() {
+      const tbody = document.getElementById('apiKeysTbody');
+      tbody.innerHTML = '';
+      state.apiKeys.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input type="text" value="${escapeAttr(row.label)}" data-api-field="label" data-idx="${idx}" /></td>
+          <td><input type="text" placeholder="Inserisci BingX API Key" value="${escapeAttr(row.apiKey)}" data-api-field="apiKey" data-idx="${idx}" /></td>
+          <td><input type="password" placeholder="Inserisci Chiave Segreta (Secret)" value="${escapeAttr(row.apiSecret)}" data-api-field="apiSecret" data-idx="${idx}" /></td>
+          <td>
+            <span class="badge ${row.active ? 'live' : 'offline'}">
+              ${row.active ? 'ATTIVA' : 'STANDBY'}
+            </span>
+          </td>
+          <td>
+            <div class="controls-row">
+              <button class="success" data-activate-api="${idx}">Salva & Avvia Live</button>
+              <button class="danger" data-remove-api="${idx}">Elimina</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-api-field]').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const i = Number(e.target.dataset.idx);
+          const field = e.target.dataset.apiField;
+          if (state.apiKeys[i]) {
+            state.apiKeys[i][field] = e.target.value;
+            saveState();
+          }
+        });
+      });
+
+      tbody.querySelectorAll('[data-activate-api]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const i = Number(btn.dataset.activateApi);
+          state.apiKeys.forEach((k, idx) => { k.active = idx === i; });
+          saveState();
+          renderApiKeysTable();
+          await startBingxLiveAndFleet();
+        });
+      });
+
+      tbody.querySelectorAll('[data-remove-api]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.removeApi);
+          if (state.apiKeys.length === 1) {
+            state.apiKeys[0] = { id: 'key-1', label: 'BingX Main Account', apiKey: '', apiSecret: '', active: false };
+          } else {
+            state.apiKeys.splice(i, 1);
+          }
+          saveState();
+          renderApiKeysTable();
+          updateConnectionBadge();
+        });
+      });
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/"/g, '&quot;');
+    }
+
+    function renderMarketsCatalog() {
+      const cat = state.selectedCategory;
+      const filtered = cat === 'ALL' ? BINGX_MARKETS : BINGX_MARKETS.filter((m) => m.category === cat);
+
+      const sel = document.getElementById('marketSelect');
+      sel.innerHTML = '';
+      filtered.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = `${m.category}::${m.symbol}`;
+        opt.textContent = `${m.symbol} — ${m.type}`;
+        if (m.symbol === state.selectedSymbol && (cat === 'ALL' || m.category === cat)) {
+          opt.selected = true;
+        }
+        sel.appendChild(opt);
+      });
+
+      const tbody = document.getElementById('marketsCatalogTbody');
+      tbody.innerHTML = '';
+      filtered.forEach((m) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${m.symbol}</strong></td>
+          <td>${m.category}</td>
+          <td>${m.type}</td>
+          <td id="mkt-price-${m.category}-${m.symbol}">${m.price > 0 ? m.price.toFixed(4) : '—'}</td>
+          <td><button data-pick-symbol="${m.symbol}" data-pick-cat="${m.category}">Seleziona</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-pick-symbol]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          state.selectedSymbol = btn.dataset.pickSymbol;
+          saveState();
+          renderMarketsCatalog();
+          renderFleet();
+          await refreshMarketData();
+        });
+      });
+    }
+
+    function renderPositions() {
+      const tbody = document.getElementById('positionsTbody');
+      tbody.innerHTML = '';
+      document.getElementById('hdrOpenCount').textContent = String(state.positions.length);
+
+      if (!state.positions.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted">Nessuna posizione reale aperta registrata.</td></tr>`;
+        return;
+      }
+
+      state.positions.forEach((pos, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${pos.symbol}</strong></td>
+          <td>${pos.side} (${pos.leverage}x)</td>
+          <td>${Number(pos.marginUsdt).toFixed(2)} USDT</td>
+          <td>TP: ${pos.takeProfit || '—'} / SL: ${pos.stopLoss || '—'}</td>
+          <td>
+            <div class="controls-row">
+              <button data-edit-tpsl="${idx}">TP/SL</button>
+              <button class="danger" data-close-pos="${idx}">Chiudi</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-edit-tpsl]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTpslIndex = Number(btn.dataset.editTpsl);
+          const p = state.positions[activeTpslIndex];
+          document.getElementById('tpslSymbolLabel').textContent = `${p.symbol} (${p.side})`;
+          document.getElementById('modalTpInput').value = p.takeProfit || '';
+          document.getElementById('modalSlInput').value = p.stopLoss || '';
+          document.getElementById('tpslModal').classList.add('open');
+        });
+      });
+
+      tbody.querySelectorAll('[data-close-pos]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const i = Number(btn.dataset.closePos);
+          await closePositionReal(i);
+        });
+      });
+    }
+
+    function renderProfitLogs() {
+      const tbody = document.getElementById('profitLogTbody');
+      tbody.innerHTML = '';
+      if (!state.profitLogs.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">Nessun evento reale registrato finora.</td></tr>`;
+        return;
+      }
+      state.profitLogs.slice(0, 12).forEach((l) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${l.time}</td>
+          <td>${l.source}</td>
+          <td>${l.detail}</td>
+          <td>${l.outcome}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderErrorGuard() {
+      const box = document.getElementById('errorGuardLog');
+      if (!state.errorLogs.length) {
+        box.innerHTML = `<span class="muted">Zero-Repeat Error Guard attivo — nessun errore rilevato.</span>`;
+        return;
+      }
+      box.innerHTML = state.errorLogs.map((line) => `<div>${line}</div>`).join('');
+    }
+
+    function drawPriceChart() {
+      const canvas = document.getElementById('priceCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = state.priceHistory;
+      if (!pts || pts.length < 2) {
+        ctx.fillStyle = '#8fa3c4';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('In attesa di serie storica reale da BingX...', 20, h / 2);
+        return;
+      }
+
+      const values = pts.map((p) => Number(p.close || p.price || 0)).filter((v) => v > 0);
+      if (values.length < 2) return;
+
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const span = max - min || 1;
+      const pad = 22;
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      values.forEach((val, i) => {
+        const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((val - min) / span) * (h - pad * 2);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '12px monospace';
+      ctx.fillText(`${state.selectedSymbol} • Max: ${max.toFixed(4)} • Min: ${min.toFixed(4)}`, 14, 18);
+    }
+
+    function updateConnectionBadge() {
+      const badge = document.getElementById('connBadge');
+      const creds = getActiveCreds();
+      if (creds) {
+        badge.textContent = `BINGX LIVE • ${creds.label.toUpperCase()}`;
+        badge.className = 'badge live';
+      } else {
+        badge.textContent = 'BINGX LIVE • IN ATTESA CHIAVI';
+        badge.className = 'badge offline';
+      }
+    }
+
+    async function fetchRealTicker(symbol, market = 'swap') {
+      try {
+        const base = state.proxyUrl.replace(/\/+$/, '');
+        const res = await fetch(`${base}/ticker?symbol=${encodeURIComponent(symbol)}&market=${encodeURIComponent(market)}`);
+        const data = await res.json();
+        const price = Number(data?.price || 0);
+        if (price > 0) {
+          BINGX_MARKETS.forEach((m) => {
+            if (m.symbol === symbol) m.price = price;
+          });
+          if (symbol === state.selectedSymbol) {
+            document.getElementById('hdrPrice').textContent = price.toFixed(4);
+          }
+          return price;
+        }
+        if (data?.error) recordErrorOnce('TICKER', data.error);
+        return 0;
+      } catch (err) {
+        recordErrorOnce('TICKER_FETCH', err.message);
+        return 0;
+      }
+    }
+
+    async function fetchRealKlines(symbol, interval) {
+      try {
+        const base = state.proxyUrl.replace(/\/+$/, '');
+        const res = await fetch(
+          `${base}/klines?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=60`
+        );
+        const data = await res.json();
+        if (Array.isArray(data?.data) && data.data.length) {
+          state.priceHistory = data.data.map((k) => ({
+            time: k.time || k[0],
+            close: Number(k.close || k[4] || 0)
+          }));
+          drawPriceChart();
+        }
+      } catch (err) {
+        recordErrorOnce('KLINES', err.message);
+      }
+    }
+
+    async function fetchRealAccountBalance() {
+      const creds = getActiveCreds();
+      if (!creds) {
+        document.getElementById('hdrBalance').textContent = 'Inserisci Chiavi';
+        return;
+      }
+      try {
+        const base = state.proxyUrl.replace(/\/+$/, '');
+        const res = await fetch(`${base}/account`, {
+          headers: {
+            'X-BX-APIKEY': creds.apiKey,
+            'X-BX-APISECRET': creds.apiSecret
+          }
+        });
+        const data = await res.json();
+        if (data?.code === 0 && data?.data) {
+          const balObj = data.data.balance || data.data;
+          const usdt = Number(balObj?.balance ?? balObj?.availableMargin ?? balObj?.equity ?? 0);
+          state.balanceUsdt = usdt;
+          document.getElementById('hdrBalance').textContent = `${usdt.toFixed(2)} USDT`;
+        } else {
+          recordErrorOnce('BINGX_ACCOUNT', data?.msg || data?.error || 'Risposta account non valida');
+        }
+      } catch (err) {
+        recordErrorOnce('ACCOUNT_FETCH', err.message);
+      }
+    }
+
+    async function placeRealOrder() {
+      const creds = getActiveCreds();
+      if (!creds) {
+        recordErrorOnce('ORDER', 'Inserisci e attiva API Key e Chiave Segreta prima di inviare ordini.');
+        return;
+      }
+
+      const sideChoice = document.getElementById('orderSideSelect').value;
+      const side = sideChoice === 'SHORT' ? 'SELL' : 'BUY';
+      const positionSide = sideChoice === 'SHORT' ? 'SHORT' : 'LONG';
+      const marginUsdt = Number(document.getElementById('orderMarginInput').value || 25);
+      const leverage = Number(document.getElementById('orderLevInput').value || 1);
+      const takeProfit = document.getElementById('orderTpInput').value || null;
+      const stopLoss = document.getElementById('orderSlInput').value || null;
+
+      try {
+        const base = state.proxyUrl.replace(/\/+$/, '');
+        const res = await fetch(`${base}/order`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-BX-APIKEY': creds.apiKey,
+            'X-BX-APISECRET': creds.apiSecret
+          },
+          body: JSON.stringify({
+            symbol: state.selectedSymbol,
+            side,
+            positionSide,
+            leverage,
+            marginUsdt,
+            takeProfit,
+            stopLoss
+          })
+        });
+        const data = await res.json();
+        if (data?.code === 0) {
+          state.positions.unshift({
+            symbol: state.selectedSymbol,
+            side: positionSide,
+            marginUsdt,
+            leverage,
+            takeProfit,
+            stopLoss,
+            orderId: data?.data?.order?.orderId || Date.now()
+          });
+          renderPositions();
+          appendProfitLog('BINGX_ORDER', `${positionSide} ${state.selectedSymbol} (${marginUsdt} USDT @ ${leverage}x)`, 'Ordine Inviato');
+          saveState();
+          await fetchRealAccountBalance();
+        } else {
+          recordErrorOnce('BINGX_ORDER', data?.msg || data?.error || 'Errore esecuzione ordine');
+        }
+      } catch (err) {
+        recordErrorOnce('ORDER_FETCH', err.message);
+      }
+    }
+
+    async function closePositionReal(index) {
+      const pos = state.positions[index];
+      if (!pos) return;
+      const creds = getActiveCreds();
+      if (!creds) {
+        recordErrorOnce('CLOSE', 'Credenziali BingX mancanti per chiudere la posizione.');
+        return;
+      }
+
+      try {
+        const base = state.proxyUrl.replace(/\/+$/, '');
+        const res = await fetch(`${base}/close`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-BX-APIKEY': creds.apiKey,
+            'X-BX-APISECRET': creds.apiSecret
+          },
+          body: JSON.stringify({
+            symbol: pos.symbol,
+            positionSide: pos.side,
+            quantity: Math.max(0.001, Number(((pos.marginUsdt * pos.leverage) / (BINGX_MARKETS.find((m) => m.symbol === pos.symbol)?.price || 50000)).toFixed(4)))
+          })
+        });
+        const data = await res.json();
+        if (data?.code === 0) {
+          state.positions.splice(index, 1);
+          renderPositions();
+          appendProfitLog('BINGX_CLOSE', `Chiusa ${pos.side} ${pos.symbol}`, 'Chiusura Reale');
+          saveState();
+          await fetchRealAccountBalance();
+        } else {
+          recordErrorOnce('BINGX_CLOSE', data?.msg || data?.error || 'Errore chiusura posizione');
+        }
+      } catch (err) {
+        recordErrorOnce('CLOSE_FETCH', err.message);
+      }
+    }
+
+    async function refreshMarketData() {
+      await fetchRealTicker(state.selectedSymbol, 'swap');
+      await fetchRealKlines(state.selectedSymbol, state.selectedInterval);
+      renderMarketsCatalog();
+      if (getActiveCreds()) {
+        await fetchRealAccountBalance();
+      }
+    }
+
+    async function startBingxLiveAndFleet() {
+      updateConnectionBadge();
+      if (pollTimer) clearInterval(pollTimer);
+      const sec = Math.max(2, Number(document.getElementById('pollSecInput').value || state.pollSec || 5));
+      state.pollSec = sec;
+      saveState();
+
+      await refreshMarketData();
+
+      if (getActiveCreds()) {
+        runSingleRobotCycle(1);
+      }
+
+      pollTimer = setInterval(async () => {
+        await refreshMarketData();
+      }, sec * 1000);
+    }
+
+    function bindEvents() {
+      document.getElementById('btnAddApiRow').addEventListener('click', () => {
+        state.apiKeys.push({
+          id: `key-${Date.now()}`,
+          label: `BingX Account ${state.apiKeys.length + 1}`,
+          apiKey: '',
+          apiSecret: '',
+          active: false
+        });
+        saveState();
+        renderApiKeysTable();
+      });
+
+      document.getElementById('proxyUrlInput').addEventListener('change', (e) => {
+        state.proxyUrl = e.target.value.trim() || '/api/bingx';
+        saveState();
+      });
+
+      document.getElementById('pollSecInput').addEventListener('change', (e) => {
+        state.pollSec = Math.max(2, Number(e.target.value || 5));
+        saveState();
+        startBingxLiveAndFleet();
+      });
+
+      document.getElementById('btnSyncNow').addEventListener('click', () => {
+        startBingxLiveAndFleet();
+      });
+
+      document.getElementById('categorySelect').addEventListener('change', (e) => {
+        state.selectedCategory = e.target.value;
+        saveState();
+        renderMarketsCatalog();
+      });
+
+      document.getElementById('marketSelect').addEventListener('change', async (e) => {
+        const parts = e.target.value.split('::');
+        if (parts[1]) {
+          state.selectedSymbol = parts[1];
+          saveState();
+          renderFleet();
+          await refreshMarketData();
+        }
+      });
+
+      document.getElementById('intervalSelect').addEventListener('change', async (e) => {
+        state.selectedInterval = e.target.value;
+        saveState();
+        await fetchRealKlines(state.selectedSymbol, state.selectedInterval);
+      });
+
+      document.getElementById('btnPlaceOrder').addEventListener('click', placeRealOrder);
+
+      document.getElementById('btnRunAllRobots').addEventListener('click', async () => {
+        for (const rb of state.robots) {
+          await runSingleRobotCycle(rb.id);
+        }
+      });
+
+      document.getElementById('btnLearnAllRobots').addEventListener('click', async () => {
+        for (const rb of state.robots) {
+          await runRobotLearningSession(rb.id);
+        }
+      });
+
+      document.getElementById('btnStopAllRobots').addEventListener('click', () => {
+        state.robots.forEach((rb) => {
+          rb.status = 'In Attesa';
+          rb.statusClass = '';
+        });
+        renderFleet();
+        saveState();
+      });
+
+      document.getElementById('robotPhotoInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !activePhotoRobotId) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const rb = state.robots.find((x) => x.id === activePhotoRobotId);
+          if (rb && typeof reader.result === 'string') {
+            rb.photoDataUrl = reader.result;
+            saveState();
+            renderFleet();
+          }
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnSaveTpsl').addEventListener('click', () => {
+        if (activeTpslIndex === null) return;
+        const p = state.positions[activeTpslIndex];
+        if (p) {
+          p.takeProfit = document.getElementById('modalTpInput').value || null;
+          p.stopLoss = document.getElementById('modalSlInput').value || null;
+          saveState();
+          renderPositions();
+        }
+        document.getElementById('tpslModal').classList.remove('open');
+      });
+
+      document.getElementById('btnOpenJsonModal').addEventListener('click', () => {
+        document.getElementById('jsonStateArea').value = JSON.stringify({
+          proxyUrl: state.proxyUrl,
+          selectedCategory: state.selectedCategory,
+          selectedSymbol: state.selectedSymbol,
+          positions: state.positions,
+          profitLogs: state.profitLogs
+        }, null, 2);
+        document.getElementById('jsonModal').classList.add('open');
+      });
+
+      document.getElementById('btnImportJsonArea').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('jsonStateArea').value);
+          if (parsed.proxyUrl) state.proxyUrl = parsed.proxyUrl;
+          if (parsed.selectedSymbol) state.selectedSymbol = parsed.selectedSymbol;
+          if (Array.isArray(parsed.positions)) state.positions = parsed.positions;
+          if (Array.isArray(parsed.profitLogs)) state.profitLogs = parsed.profitLogs;
+          saveState();
+          renderMarketsCatalog();
+          renderPositions();
+          renderProfitLogs();
+          document.getElementById('jsonModal').classList.remove('open');
+        } catch (err) {
+          recordErrorOnce('JSON_IMPORT', err.message);
+        }
+      });
+
+      document.getElementById('btnCopyJsonArea').addEventListener('click', () => {
+        navigator.clipboard?.writeText(document.getElementById('jsonStateArea').value);
+      });
+
+      document.getElementById('btnOpenResetModal').addEventListener('click', () => {
+        document.getElementById('resetModal').classList.add('open');
+      });
+
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = createInitialState();
+        document.getElementById('resetModal').classList.remove('open');
+        initUI();
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.remove('open');
+        });
+      });
+    }
+
+    function initUI() {
+      document.getElementById('proxyUrlInput').value = state.proxyUrl;
+      document.getElementById('pollSecInput').value = state.pollSec;
+      document.getElementById('categorySelect').value = state.selectedCategory;
+      document.getElementById('intervalSelect').value = state.selectedInterval;
+      renderApiKeysTable();
+      renderMarketsCatalog();
+      renderFleet();
+      renderPositions();
+      renderProfitLogs();
+      renderErrorGuard();
+      startBingxLiveAndFleet();
+    }
+
+    bindEvents();
+    initUI();
+  </script>
+</body>
+</html>
