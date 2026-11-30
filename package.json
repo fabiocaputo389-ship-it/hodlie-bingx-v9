@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/hodlie-bingx-v9/package.json
 {
   "name": "hodlie-humanoid-bingx-bridge",
   "version": "9.0.0",
