@@ -1,0 +1,13 @@
+cat << 'EOF' > ~/hodlie-bingx-v9/package.json
+{
+  "name": "hodlie-humanoid-bingx-bridge",
+  "version": "9.0.0",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
